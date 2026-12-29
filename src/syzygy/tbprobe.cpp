@@ -1876,7 +1876,7 @@ bool Tablebases::root_probe_wdl(Position& pos, Search::RootMoves& rootMoves, boo
     {
         pos.do_move(m.pv[0]);
 
-        if (pos.is_draw(1))
+        if ((rule50 && pos.is_draw(1)) || pos.is_repetition(1))
             wdl = WDLDraw;
         else
             wdl = -probe_wdl(pos, &result);

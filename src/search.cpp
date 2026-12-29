@@ -2239,7 +2239,8 @@ void syzygy_extend_pv(const OptionsMap&         options,
     // Step 2, now extend the PV to mate, as if the user explored syzygy-tables.info
     // using top ranked moves (minimal DTZ), which gives optimal mates only for simple
     // endgames e.g. KRvK.
-    while (!(rule50 && pos.is_draw(0)))
+    // Without the 50-move rule the line can be longer than a PV has room for.
+    while (!(rule50 && pos.is_draw(0)) && rootMove.pv.size() < MAX_PLY + 1)
     {
         if (time_abort())
             break;
@@ -2290,7 +2291,7 @@ void syzygy_extend_pv(const OptionsMap&         options,
     // We adjust the score to match the found PV. Note that a TB loss score can be
     // displayed if the engine did not find a drawing move yet, but eventually search
     // will figure it out (e.g. 1kq5/q2r4/5K2/8/8/8/8/7Q w - - 96 1 )
-    if (pos.is_draw(0))
+    if ((rule50 && pos.is_draw(0)) || pos.is_repetition(0))
         v = VALUE_DRAW;
 
     // Inform if we couldn't get a full extension in time

@@ -1,5 +1,6 @@
 import argparse
 import re
+import shutil
 import sys
 import subprocess
 import pathlib
@@ -600,6 +601,40 @@ class TestSyzygy(metaclass=OrderedClassMembers):
 
         self.stockfish.expect("bestmove *")
         self.stockfish.send_command("setoption name Syzygy50MoveRule value true")
+
+    # Without DTZ tables and with Syzygy50MoveRule off, a position past move 99 was
+    # taken for a draw while the root moves were ranked. A win was then scored as a
+    # draw, and extending its PV went to and fro forever, past the end of the PV.
+    def test_syzygy_wdl_only_without_50_move_rule(self):
+        os.makedirs("wdl_only", exist_ok=True)
+        for file in pathlib.Path(PATH, "syzygy").glob("*.rtbw"):
+            shutil.copy(file, "wdl_only")
+
+        self.stockfish.send_command(
+            f"setoption name SyzygyPath value {os.path.abspath('wdl_only')}"
+        )
+        self.stockfish.expect(
+            "info string Found 35 WDL and 0 DTZ tablebase files (up to 4-man)."
+        )
+        self.stockfish.send_command("setoption name Syzygy50MoveRule value false")
+
+        for rule50 in (97, 98, 99):
+            self.stockfish.send_command("ucinewgame")
+            self.stockfish.send_command(
+                f"position fen 8/8/8/8/8/4N3/5B2/5K1k w - - {rule50} 60"
+            )
+            self.stockfish.send_command("go depth 5")
+
+            for line in self.stockfish.readline():
+                if line.startswith("info depth 5"):
+                    assert "score cp 20000" in line or "score mate" in line, line
+                elif line.startswith("bestmove"):
+                    break
+
+        self.stockfish.send_command("setoption name Syzygy50MoveRule value true")
+        self.stockfish.send_command(
+            f"setoption name SyzygyPath value {os.path.join(PATH, 'syzygy')}"
+        )
 
 class TestCastlingRightsSanitization(metaclass=OrderedClassMembers):
     def beforeAll(self):
